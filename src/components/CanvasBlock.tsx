@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import {
+  AlertTriangle,
   Copy,
   Eye,
   EyeOff,
@@ -12,8 +13,88 @@ import {
   Unlock,
 } from 'lucide-react';
 import { AssetTag, EmailBlock, ImageField, PreviewDevice, ThemeDefinition } from '../schema/types';
+import { detectViewerPageUrl } from '../schema/validators';
 import { getBodyFontStack, getHeadingFontStack, resolveBlockStyle } from '../themes/themeEngine';
 import { InlineText } from './InlineText';
+
+const SafeCanvasImage: React.FC<{
+  img: ImageField;
+  height?: number;
+  borderRadius?: number;
+  maxWidth?: number;
+  preserveAspect?: boolean;
+  onReplace: () => void;
+}> = ({ img, height, borderRadius = 0, maxWidth, preserveAspect, onReplace }) => {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [img.url]);
+
+  const viewerIssue = detectViewerPageUrl(img.url);
+
+  if (failed || viewerIssue) {
+    return (
+      <div
+        className="img-placeholder-box"
+        style={{
+          minHeight: Math.min(Math.max(height ?? 110, 76), 170),
+          maxWidth: maxWidth ?? '100%',
+          width: '100%',
+          borderRadius,
+          backgroundColor: '#fef2f2',
+          borderColor: '#f3c4c4',
+          color: '#b91c1c',
+          padding: 12,
+        }}
+        onClick={(e) => {
+          e.stopPropagation();
+          onReplace();
+        }}
+      >
+        <AlertTriangle size={16} />
+        <strong style={{ fontSize: 11 }}>Image could not load</strong>
+        <span style={{ fontSize: 10, maxWidth: 440, wordBreak: 'break-all' }}>
+          {viewerIssue || `Failed to fetch: ${img.url}`}
+        </span>
+        <span style={{ fontSize: 10, textDecoration: 'underline', marginTop: 2 }}>
+          Click to replace with a working direct HTTPS URL
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      style={{
+        position: 'relative',
+        maxWidth: maxWidth ?? '100%',
+        width: '100%',
+        borderRadius,
+        overflow: 'hidden',
+        cursor: 'pointer',
+      }}
+      title="Click to replace image"
+      onClick={(e) => {
+        e.stopPropagation();
+        onReplace();
+      }}
+    >
+      <img
+        src={img.url}
+        alt={img.alt || img.placeholderLabel}
+        onError={() => setFailed(true)}
+        style={{
+          display: 'block',
+          width: '100%',
+          height: preserveAspect ? 'auto' : height ? height : 'auto',
+          objectFit: img.fit,
+          borderRadius,
+        }}
+      />
+    </div>
+  );
+};
 
 export interface ImagePickerRequest {
   blockId: string;
@@ -93,34 +174,17 @@ export const CanvasBlock: React.FC<CanvasBlockProps> = ({
     const h = opts?.height ?? Math.min(Math.max(img.height, 44), 180);
     if (img.url) {
       return (
-        <div
-          style={{
-            position: 'relative',
-            maxWidth: opts?.maxWidth ?? '100%',
-            width: '100%',
-            borderRadius: r,
-            overflow: 'hidden',
-            cursor: 'pointer',
-          }}
-          title="Click to replace image"
-          onClick={(e) => {
-            e.stopPropagation();
+        <SafeCanvasImage
+          img={img}
+          height={opts?.height}
+          borderRadius={r}
+          maxWidth={opts?.maxWidth}
+          preserveAspect={opts?.preserveAspect}
+          onReplace={() => {
             onSelect();
             onOpenAssetPicker({ blockId: block.id, slotKey, tag, current: img });
           }}
-        >
-          <img
-            src={img.url}
-            alt={img.alt || img.placeholderLabel}
-            style={{
-              display: 'block',
-              width: '100%',
-              height: opts?.preserveAspect ? 'auto' : opts?.height ? opts.height : 'auto',
-              objectFit: img.fit,
-              borderRadius: r,
-            }}
-          />
-        </div>
+        />
       );
     }
 

@@ -539,16 +539,15 @@ body,
 
 .block-chip-bar {
   position: absolute;
-  top: -1px;
+  top: 6px;
   right: 6px;
-  transform: translateY(-50%);
   display: none;
   align-items: center;
   gap: 2px;
-  background: #5b2c82;
+  background: rgba(91, 44, 130, 0.96);
   color: #fff;
-  padding: 2px 6px;
-  border-radius: 4px;
+  padding: 3px 6px;
+  border-radius: 5px;
   font-size: 10px;
   font-weight: 600;
   z-index: 10;
