@@ -87,7 +87,7 @@ export const CanvasBlock: React.FC<CanvasBlockProps> = ({
     img: ImageField,
     slotKey: string,
     tag: AssetTag,
-    opts?: { height?: number; borderRadius?: number; maxWidth?: number; bg?: string },
+    opts?: { height?: number; borderRadius?: number; maxWidth?: number; bg?: string; preserveAspect?: boolean },
   ) => {
     const r = opts?.borderRadius ?? 0;
     const h = opts?.height ?? Math.min(Math.max(img.height, 44), 180);
@@ -115,7 +115,7 @@ export const CanvasBlock: React.FC<CanvasBlockProps> = ({
             style={{
               display: 'block',
               width: '100%',
-              height: opts?.height ? opts.height : 'auto',
+              height: opts?.preserveAspect ? 'auto' : opts?.height ? opts.height : 'auto',
               objectFit: img.fit,
               borderRadius: r,
             }}
@@ -228,7 +228,7 @@ export const CanvasBlock: React.FC<CanvasBlockProps> = ({
                     : c.banner,
                   'banner',
                   'banner',
-                  { height: 170, borderRadius: 0 },
+                  { height: 156, borderRadius: 0, preserveAspect: true },
                 )}
                 {c.showTagline && (
                   <div style={{ padding: '8px 20px', textAlign: 'center' }}>
