@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRgFoodsReferenceTemplate } from '../src/templates/rgFoodsReference';
 import {
+  detectViewerPageUrl,
   isPersistentHttpsImageUrl,
   isSafeLinkUrl,
   validateTemplateSchema,
@@ -160,17 +161,42 @@ describe('Validation & Asset Security', () => {
       blocks: tpl.blocks.map((b) =>
         b.type === 'brandHeader'
           ? {
+            ...b,
+            content: {
+              ...b.content,
+              banner: { ...b.content.banner, url: 'blob:http://localhost:5173/temp-id' },
+            },
+          }
+          : b,
+      ),
+    };
+    const issues = validateTemplateForExport(badTpl);
+    expect(issues.some((i) => i.severity === 'error' && i.code === 'TEMPORARY_IMAGE_URL')).toBe(true);
+  });
+
+  it('detects viewer web page URLs like ibb.co and blocks them on export', () => {
+    expect(detectViewerPageUrl('https://ibb.co/Wp33GKc7')).toMatch(/ImgBB viewer/i);
+    expect(detectViewerPageUrl('https://drive.google.com/file/d/123/view')).toMatch(/Google Drive/i);
+    expect(detectViewerPageUrl('https://i.ibb.co/abc/banner.png')).toBeNull();
+    expect(detectViewerPageUrl('https://cdn.rgfoods.example/banner.png')).toBeNull();
+
+    const tpl = createRgFoodsReferenceTemplate();
+    const badTpl = {
+      ...tpl,
+      blocks: tpl.blocks.map((b) =>
+        b.type === 'brandHeader'
+          ? {
               ...b,
               content: {
                 ...b.content,
-                banner: { ...b.content.banner, url: 'blob:http://localhost:5173/temp-id' },
+                banner: { ...b.content.banner, url: 'https://ibb.co/Wp33GKc7' },
               },
             }
           : b,
       ),
     };
     const issues = validateTemplateForExport(badTpl);
-    expect(issues.some((i) => i.severity === 'error' && i.code === 'TEMPORARY_IMAGE_URL')).toBe(true);
+    expect(issues.some((i) => i.severity === 'error' && i.code === 'VIEWER_PAGE_URL')).toBe(true);
   });
 
   it('validates image file extensions, MIME types, and sanitizes SVG scripts', () => {

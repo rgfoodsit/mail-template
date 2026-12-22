@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Check, Copy, ExternalLink, ImagePlus, Trash2 } from 'lucide-react';
 import { AssetTag, ImageField } from '../schema/types';
-import { isPersistentHttpsImageUrl } from '../schema/validators';
+import { detectViewerPageUrl, isPersistentHttpsImageUrl } from '../schema/validators';
 
 interface ImageFieldEditorProps {
   label: string;
@@ -24,10 +24,11 @@ export const ImageFieldEditor: React.FC<ImageFieldEditorProps> = ({
   const hasUrl = Boolean(value.url.trim());
   const isTemp = value.url.startsWith('blob:') || value.url.startsWith('data:');
   const isValidHttps = hasUrl && isPersistentHttpsImageUrl(value.url);
+  const viewerWarning = isValidHttps ? detectViewerPageUrl(value.url) : null;
 
   const handleCopy = async () => {
     if (!hasUrl) return;
-    await navigator.clipboard.writeText(value.url).catch(() => {});
+    await navigator.clipboard.writeText(value.url).catch(() => { });
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   };
@@ -108,6 +109,11 @@ export const ImageFieldEditor: React.FC<ImageFieldEditorProps> = ({
         {hasUrl && !isTemp && !isValidHttps && (
           <div style={{ color: 'var(--ui-danger)', fontSize: 10, marginTop: 3 }}>
             Must be a valid https:// URL.
+          </div>
+        )}
+        {viewerWarning && (
+          <div style={{ color: 'var(--ui-warning)', fontSize: 10, marginTop: 3 }}>
+            {viewerWarning}
           </div>
         )}
       </div>

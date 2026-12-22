@@ -132,8 +132,26 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
         <div className="modal-body">
           {health && (
             <div className={`status-box ${health.configured ? 'ok' : 'warn'}`}>
-              <strong>{health.configured ? 'Cloud Storage Connected' : 'Cloud Storage Setup Required'}:</strong>{' '}
-              {health.message}
+              {health.configured ? (
+                <>
+                  <strong>Cloud Storage Connected:</strong> {health.message}
+                </>
+              ) : (
+                <>
+                  <div>
+                    <strong>No cloud storage account connected yet.</strong> This app requires a real
+                    cloud bucket (Supabase Storage, Cloudinary, or S3/R2) to host uploaded images at
+                    permanent <code>https://</code> URLs — it will never fake hosting with temporary
+                    browser links.
+                  </div>
+                  <div style={{ marginTop: 6, fontSize: 11 }}>
+                    <strong>Use right now:</strong> paste any public <code>https://</code> image URL
+                    in the box below. &nbsp;|&nbsp; <strong>Enable direct uploads:</strong> copy{' '}
+                    <code>.env.example</code> to <code>.env</code>, add your provider keys, and
+                    restart <code>npm run dev:server</code>.
+                  </div>
+                </>
+              )}
             </div>
           )}
 
@@ -216,17 +234,22 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
             )}
           </div>
 
-          <div className="subcard" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <Link2 size={15} color="var(--ui-text-muted)" />
+          <div
+            className="subcard"
+            style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}
+          >
+            <Link2 size={15} color="var(--ui-text-muted)" style={{ flexShrink: 0 }} />
             <input
               className="field-input"
+              style={{ flex: 1, minWidth: 220 }}
               placeholder="Or register an already-hosted public HTTPS URL (https://...)"
               value={externalUrl}
               onChange={(e) => setExternalUrl(e.target.value)}
             />
             <button
               type="button"
-              className="btn"
+              className="btn btn-primary"
+              style={{ flexShrink: 0 }}
               disabled={!externalUrl.trim()}
               onClick={handleAddExternalUrl}
             >

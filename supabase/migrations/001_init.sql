@@ -68,3 +68,13 @@ values (
   array['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/svg+xml']
 )
 on conflict (id) do nothing;
+
+-- Optional: Enable Row Level Security (RLS) when exposing Supabase to authenticated staff.
+-- Keep uploads strictly behind the server API using SUPABASE_SERVICE_ROLE_KEY.
+-- Example policy after enabling Supabase Auth:
+--   alter table public.email_templates enable row level security;
+--   create policy "authenticated manage templates" on public.email_templates
+--     for all to authenticated using (true) with check (true);
+--   alter table public.email_assets enable row level security;
+--   create policy "public read assets" on public.email_assets
+--     for select using (true);

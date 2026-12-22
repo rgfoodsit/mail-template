@@ -1,67 +1,109 @@
 import crypto from 'node:crypto';
 
-const DEFAULT_MAX_BYTES = Number(process.env.MAX_UPLOAD_BYTES || 5 * 1024 * 1024);
+export function getMaxUploadBytes() {
+  const parsed = Number(process.env.MAX_UPLOAD_BYTES);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 5 * 1024 * 1024;
+}
 
 export function getStorageConfig() {
   const provider = (process.env.STORAGE_PROVIDER || '').trim().toLowerCase();
+  const maxUploadBytes = getMaxUploadBytes();
 
   if (provider === 'supabase') {
-    const ok = Boolean(
-      process.env.SUPABASE_URL &&
-        process.env.SUPABASE_SERVICE_ROLE_KEY &&
-        process.env.SUPABASE_STORAGE_BUCKET,
+    const missing = ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_STORAGE_BUCKET'].filter(
+      (k) => !process.env[k]?.trim(),
     );
+    const ok = missing.length === 0;
+    const supabaseUrl = (process.env.SUPABASE_URL || '').trim();
+    if (ok && !supabaseUrl.startsWith('https://')) {
+      return {
+        configured: false,
+        provider: null,
+        maxUploadBytes,
+        message: 'SUPABASE_URL must start with https://.',
+      };
+    }
     return {
       configured: ok,
       provider: ok ? 'supabase' : null,
-      maxUploadBytes: DEFAULT_MAX_BYTES,
+      maxUploadBytes,
       message: ok
         ? `Supabase Storage connected (bucket: ${process.env.SUPABASE_STORAGE_BUCKET}).`
-        : 'STORAGE_PROVIDER=supabase requires SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, and SUPABASE_STORAGE_BUCKET.',
+        : `STORAGE_PROVIDER=supabase is missing: ${missing.join(', ')}.`,
     };
   }
 
   if (provider === 'cloudinary') {
-    const ok = Boolean(
-      process.env.CLOUDINARY_CLOUD_NAME &&
-        process.env.CLOUDINARY_API_KEY &&
-        process.env.CLOUDINARY_API_SECRET,
+    const missing = ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET'].filter(
+      (k) => !process.env[k]?.trim(),
     );
+    const ok = missing.length === 0;
     return {
       configured: ok,
       provider: ok ? 'cloudinary' : null,
-      maxUploadBytes: DEFAULT_MAX_BYTES,
+      maxUploadBytes,
       message: ok
         ? `Cloudinary connected (cloud: ${process.env.CLOUDINARY_CLOUD_NAME}).`
-        : 'STORAGE_PROVIDER=cloudinary requires CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET.',
+        : `STORAGE_PROVIDER=cloudinary is missing: ${missing.join(', ')}.`,
     };
   }
 
   if (provider === 's3') {
-    const ok = Boolean(
-      process.env.S3_ENDPOINT &&
-        process.env.S3_BUCKET &&
-        process.env.S3_ACCESS_KEY_ID &&
-        process.env.S3_SECRET_ACCESS_KEY &&
-        process.env.S3_PUBLIC_BASE_URL,
-    );
+    const missing = [
+      'S3_ENDPOINT',
+      'S3_BUCKET',
+      'S3_ACCESS_KEY_ID',
+      'S3_SECRET_ACCESS_KEY',
+      'S3_PUBLIC_BASE_URL',
+    ].filter((k) => !process.env[k]?.trim());
+    const ok = missing.length === 0;
+    const publicBase = (process.env.S3_PUBLIC_BASE_URL || '').trim();
+    if (ok && !publicBase.startsWith('https://')) {
+      return {
+        configured: false,
+        provider: null,
+        maxUploadBytes,
+        message: 'S3_PUBLIC_BASE_URL must start with https:// for permanent email image hosting.',
+      };
+    }
     return {
       configured: ok,
       provider: ok ? 's3' : null,
-      maxUploadBytes: DEFAULT_MAX_BYTES,
+      maxUploadBytes,
       message: ok
         ? `S3-compatible storage connected (bucket: ${process.env.S3_BUCKET}).`
-        : 'STORAGE_PROVIDER=s3 requires S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY, and S3_PUBLIC_BASE_URL.',
+        : `STORAGE_PROVIDER=s3 is missing: ${missing.join(', ')}.`,
     };
   }
 
   return {
     configured: false,
     provider: null,
-    maxUploadBytes: DEFAULT_MAX_BYTES,
+    maxUploadBytes,
     message:
       'No cloud storage provider configured. Set STORAGE_PROVIDER=supabase, cloudinary, or s3 in .env with provider credentials.',
   };
+}
+
+export function parseEnvFile(content) {
+  const result = {};
+  const lines = String(content || '').split(/\r?\n/);
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const eq = trimmed.indexOf('=');
+    if (eq <= 0) continue;
+    const key = trimmed.slice(0, eq).trim();
+    let val = trimmed.slice(eq + 1).trim();
+    if (
+      (val.startsWith('"') && val.endsWith('"') && val.length >= 2) ||
+      (val.startsWith("'") && val.endsWith("'") && val.length >= 2)
+    ) {
+      val = val.slice(1, -1);
+    }
+    result[key] = val;
+  }
+  return result;
 }
 
 function safeFileSegment(filename) {

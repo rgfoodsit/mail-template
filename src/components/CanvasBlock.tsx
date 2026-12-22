@@ -222,7 +222,14 @@ export const CanvasBlock: React.FC<CanvasBlockProps> = ({
                   borderBottom: `1px solid ${t.borderColor}`,
                 }}
               >
-                {renderImgSlot(c.banner, 'banner', 'banner', { height: 170, borderRadius: 0 })}
+                {renderImgSlot(
+                  !c.showLogo && c.banner.placeholderLabel === 'Top Header Product Banner Artwork (Right)'
+                    ? { ...c.banner, placeholderLabel: 'Hero Banner Artwork (Upload or paste HTTPS URL)' }
+                    : c.banner,
+                  'banner',
+                  'banner',
+                  { height: 170, borderRadius: 0 },
+                )}
                 {c.showTagline && (
                   <div style={{ padding: '8px 20px', textAlign: 'center' }}>
                     <InlineText

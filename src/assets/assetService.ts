@@ -1,5 +1,5 @@
 import { AssetRecord, AssetTag } from '../schema/types';
-import { isPersistentHttpsImageUrl } from '../schema/validators';
+import { detectViewerPageUrl, isPersistentHttpsImageUrl } from '../schema/validators';
 import { createId } from '../templates/blockFactory';
 import { sanitizeSvgClient, validateImageFile } from './fileValidation';
 
@@ -145,7 +145,7 @@ export async function uploadAssetToCloud(
   if (!res.ok || !payload.asset) {
     throw new Error(
       payload.error ||
-        `Upload failed (HTTP ${res.status}). Configure STORAGE_PROVIDER in .env and restart the upload server.`,
+      `Upload failed (HTTP ${res.status}). Configure STORAGE_PROVIDER in .env and restart the upload server.`,
     );
   }
 
@@ -177,6 +177,10 @@ export function createExternalAssetRecord(input: {
   const url = input.publicUrl.trim();
   if (!isPersistentHttpsImageUrl(url)) {
     throw new Error('External image URL must be a valid public https:// URL (blob: and data: URLs are not permitted).');
+  }
+  const viewerError = detectViewerPageUrl(url);
+  if (viewerError) {
+    throw new Error(viewerError);
   }
   const derivedName =
     input.filename?.trim() ||

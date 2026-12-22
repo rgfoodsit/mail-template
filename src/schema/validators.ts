@@ -385,6 +385,32 @@ export function isPersistentHttpsImageUrl(raw: string): boolean {
   }
 }
 
+export function detectViewerPageUrl(raw: string): string | null {
+  try {
+    const parsed = new URL(raw.trim());
+    const host = parsed.hostname.toLowerCase();
+    const path = parsed.pathname.toLowerCase();
+    if ((host === 'ibb.co' || host === 'www.ibb.co') && !/\.(png|jpe?g|webp|gif|svg)$/i.test(path)) {
+      return 'This is an ImgBB viewer web page, not a direct image file. Email clients cannot render viewer pages (and ibb.co is often blocked by ISPs). Open/re-host the actual image file or use a direct CDN URL.';
+    }
+    if (host === 'imgur.com' || host === 'www.imgur.com') {
+      return 'This is an Imgur web page, not a direct image URL (direct images come from i.imgur.com/...).';
+    }
+    if (host === 'drive.google.com' && path.includes('/file/')) {
+      return 'Google Drive share links are viewer pages, not reliable direct image URLs for email.';
+    }
+    if (host === 'www.dropbox.com' && parsed.searchParams.get('raw') !== '1') {
+      return 'Dropbox viewer links do not render directly in email images. Upload to cloud storage instead.';
+    }
+    if (host === 'photos.app.goo.gl' || host === 'photos.google.com') {
+      return 'Google Photos links are viewer pages and cannot be embedded directly in email HTML.';
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export function isPlaceholderValue(value: string): boolean {
   return /\[[^\]]+\]|YOUR_NUMBER|example\.com/i.test(value);
 }

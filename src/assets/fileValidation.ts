@@ -60,6 +60,7 @@ export function sanitizeSvgClient(svgText: string): string {
   return svgText
     .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
     .replace(/<foreignObject[\s\S]*?>[\s\S]*?<\/foreignObject>/gi, '')
+    .replace(/<(?:iframe|object|embed)[\s\S]*?(?:<\/(?:iframe|object|embed)>|\/>)/gi, '')
     .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/(?:xlink:)?href\s*=\s*(?:"javascript:[^"]*"|'javascript:[^']*')/gi, '');
+    .replace(/(?:xlink:)?href\s*=\s*(?:"(?:javascript|data:text\/html):[^"]*"|'(?:javascript|data:text\/html):[^']*')/gi, '');
 }

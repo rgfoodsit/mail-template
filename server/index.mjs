@@ -4,28 +4,26 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   getStorageConfig,
+  parseEnvFile,
   uploadToCloudinary,
   uploadToS3,
   uploadToSupabase,
 } from './storage/providers.mjs';
 
-// Load local .env if present (no extra dependency required)
+// Load local .env if present (strips surrounding quotes, no extra dependency required)
 const envPath = path.resolve(process.cwd(), '.env');
 if (fs.existsSync(envPath)) {
-  const lines = fs.readFileSync(envPath, 'utf8').split(/\r?\n/);
-  for (const line of lines) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('#')) continue;
-    const eq = trimmed.indexOf('=');
-    if (eq <= 0) continue;
-    const key = trimmed.slice(0, eq).trim();
-    const val = trimmed.slice(eq + 1).trim();
+  const parsed = parseEnvFile(fs.readFileSync(envPath, 'utf8'));
+  for (const [key, val] of Object.entries(parsed)) {
     if (!process.env[key]) process.env[key] = val;
   }
 }
 
 const PORT = Number(process.env.PORT || 8787);
-const CORS_ORIGIN = process.env.CORS_ORIGIN || 'http://localhost:5173';
+const ALLOWED_ORIGINS = (process.env.CORS_ORIGIN || 'http://localhost:5173')
+  .split(',')
+  .map((o) => o.trim().replace(/\/$/, ''))
+  .filter(Boolean);
 const ALLOWED_MIME = new Set([
   'image/png',
   'image/jpeg',
@@ -35,13 +33,21 @@ const ALLOWED_MIME = new Set([
 ]);
 const ALLOWED_TAGS = new Set(['logo', 'banner', 'product', 'portrait', 'qr', 'social', 'general']);
 
-function sendJson(res, status, data) {
+function resolveCorsOrigin(req) {
+  const reqOrigin = (req?.headers?.origin || '').replace(/\/$/, '');
+  if (ALLOWED_ORIGINS.includes('*')) return '*';
+  if (reqOrigin && ALLOWED_ORIGINS.includes(reqOrigin)) return reqOrigin;
+  return ALLOWED_ORIGINS[0] || 'http://localhost:5173';
+}
+
+function sendJson(req, res, status, data) {
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
-    'Access-Control-Allow-Origin': CORS_ORIGIN,
+    'Access-Control-Allow-Origin': resolveCorsOrigin(req),
     'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type',
     'X-Content-Type-Options': 'nosniff',
+    Vary: 'Origin',
   });
   res.end(JSON.stringify(data));
 }
@@ -50,8 +56,9 @@ function sanitizeSvgServer(svg) {
   return svg
     .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
     .replace(/<foreignObject[\s\S]*?>[\s\S]*?<\/foreignObject>/gi, '')
+    .replace(/<(?:iframe|object|embed)[\s\S]*?(?:<\/(?:iframe|object|embed)>|\/>)/gi, '')
     .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/(?:xlink:)?href\s*=\s*(?:"javascript:[^"]*"|'javascript:[^']*')/gi, '');
+    .replace(/(?:xlink:)?href\s*=\s*(?:"(?:javascript|data:text\/html):[^"]*"|'(?:javascript|data:text\/html):[^']*')/gi, '');
 }
 
 function verifyMagicBytes(buffer, mimeType) {
@@ -79,7 +86,11 @@ function verifyMagicBytes(buffer, mimeType) {
     );
   }
   if (mimeType === 'image/svg+xml') {
-    const text = buffer.toString('utf8').trimStart();
+    const text = buffer
+      .toString('utf8')
+      .replace(/^\uFEFF/, '')
+      .trimStart()
+      .replace(/^(?:<!--[\s\S]*?-->\s*)+/, '');
     return text.startsWith('<svg') || text.startsWith('<?xml');
   }
   return false;
@@ -108,23 +119,24 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'OPTIONS') {
     res.writeHead(204, {
-      'Access-Control-Allow-Origin': CORS_ORIGIN,
+      'Access-Control-Allow-Origin': resolveCorsOrigin(req),
       'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type',
+      Vary: 'Origin',
     });
     res.end();
     return;
   }
 
   if (req.method === 'GET' && url.pathname === '/api/health') {
-    sendJson(res, 200, getStorageConfig());
+    sendJson(req, res, 200, getStorageConfig());
     return;
   }
 
   if (req.method === 'POST' && url.pathname === '/api/assets/upload') {
     const config = getStorageConfig();
     if (!config.configured || !config.provider) {
-      sendJson(res, 503, {
+      sendJson(req, res, 503, {
         code: 'STORAGE_NOT_CONFIGURED',
         error: config.message,
       });
@@ -141,24 +153,24 @@ const server = http.createServer(async (req, res) => {
       const dataBase64 = String(body.dataBase64 || '');
 
       if (!filename || !dataBase64) {
-        sendJson(res, 400, { error: 'filename and dataBase64 are required.' });
+        sendJson(req, res, 400, { error: 'filename and dataBase64 are required.' });
         return;
       }
       if (!ALLOWED_MIME.has(mimeType)) {
-        sendJson(res, 415, { error: `Unsupported MIME type "${mimeType}".` });
+        sendJson(req, res, 415, { error: `Unsupported MIME type "${mimeType}".` });
         return;
       }
 
       let buffer = Buffer.from(dataBase64, 'base64');
       if (buffer.length === 0 || buffer.length > config.maxUploadBytes) {
-        sendJson(res, 413, {
+        sendJson(req, res, 413, {
           error: `Image size exceeds maximum allowed (${config.maxUploadBytes} bytes).`,
         });
         return;
       }
 
       if (!verifyMagicBytes(buffer, mimeType)) {
-        sendJson(res, 400, {
+        sendJson(req, res, 400, {
           error: 'File signature does not match the declared image MIME type.',
         });
         return;
@@ -182,7 +194,7 @@ const server = http.createServer(async (req, res) => {
         throw new Error('Storage provider did not return a public HTTPS URL.');
       }
 
-      sendJson(res, 201, {
+      sendJson(req, res, 201, {
         asset: {
           id: `asset-${crypto.randomUUID()}`,
           filename,
@@ -196,14 +208,14 @@ const server = http.createServer(async (req, res) => {
         },
       });
     } catch (err) {
-      sendJson(res, 500, {
+      sendJson(req, res, 500, {
         error: err instanceof Error ? err.message : 'Unexpected upload error.',
       });
     }
     return;
   }
 
-  sendJson(res, 404, { error: 'Not found' });
+  sendJson(req, res, 404, { error: 'Not found' });
 });
 
 server.listen(PORT, () => {

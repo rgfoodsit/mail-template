@@ -794,9 +794,16 @@ body,
   margin: 0;
 }
 
+.asset-dropzone,
+.subcard {
+  max-width: 100%;
+  min-width: 0;
+}
+
 .modal-body {
   padding: 16px 18px;
   overflow-y: auto;
+  overflow-x: hidden;
   flex: 1;
 }
 

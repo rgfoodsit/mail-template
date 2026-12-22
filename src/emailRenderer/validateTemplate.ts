@@ -1,5 +1,6 @@
 import { EmailTemplate, ImageField, ValidationIssue } from '../schema/types';
 import {
+  detectViewerPageUrl,
   isPersistentHttpsImageUrl,
   isPlaceholderValue,
   isSafeLinkUrl,
@@ -50,6 +51,17 @@ export function validateTemplateForExport(template: EmailTemplate): ValidationIs
         blockId,
         field: label,
       });
+    } else {
+      const viewerMsg = detectViewerPageUrl(url);
+      if (viewerMsg) {
+        push({
+          severity: 'error',
+          code: 'VIEWER_PAGE_URL',
+          message: `${label}: ${viewerMsg}`,
+          blockId,
+          field: label,
+        });
+      }
     }
 
     if (url && !img.alt.trim()) {

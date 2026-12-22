@@ -180,7 +180,10 @@ export default function App() {
         }
         return nextList;
       });
-      await pushTemplateToRemote(activeTemplate);
+      const syncResult = await pushTemplateToRemote(activeTemplate);
+      if (!syncResult.ok) {
+        showToast(syncResult.error ?? 'Cloud sync failed (saved locally).');
+      }
     }, 650);
 
     return () => {
@@ -595,7 +598,11 @@ export default function App() {
         <AssetLibraryModal
           assets={assets}
           initialTag={assetModal.request?.tag ?? 'general'}
-          selectingForLabel={assetModal.request?.current.placeholderLabel}
+          selectingForLabel={
+            assetModal.request?.slotKey === 'banner'
+              ? 'Hero Banner Artwork'
+              : assetModal.request?.current.placeholderLabel
+          }
           onClose={() => setAssetModal({ open: false })}
           onAddAsset={(asset) => setAssets((prev) => [asset, ...prev])}
           onDeleteAsset={(id) => setAssets((prev) => prev.filter((a) => a.id !== id))}
